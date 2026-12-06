@@ -89,3 +89,11 @@
 .status-banner button{background:none;border:0;color:var(--gold);font-size:18px}
 /* Trade form and day list open as a pop-up */
 .form-panel{position:fixed;z-index:50;top:50%;left:50%;transform:translate(-50%,-50%);width:min(92vw,760px);max-height:90vh;overflow-y:auto;margin:0;box-shadow:0 0 0 100vmax #000b}
+/* Collapsible sections */
+.fold{margin-bottom:10px}
+.fold>summary{cursor:pointer;padding:15px 18px;background:var(--panel);border:1px solid var(--border);border-radius:11px;font:700 15px Manrope,sans-serif}
+.fold>summary::marker{color:var(--gold)}
+.fold[open]>summary{margin-bottom:8px;color:var(--gold)}
+.fold>section{margin-bottom:0}
+.fold>section>.panel-heading h2,.fold>section>.panel-heading .eyebrow{display:none}
+.cash-table-wrap,.journal-panel .table-wrap{max-height:360px;overflow:auto}
