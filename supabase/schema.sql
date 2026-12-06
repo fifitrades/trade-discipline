@@ -149,6 +149,8 @@ create policy "Users can update their own compounding days" on public.compoundin
 -- Set when a trade for today was logged while the app said STOP ('stop'), during the cooldown after a loss
 -- ('cooldown'), or after the daily target was reached ('after-target'). Null for normal trades.
 alter table public.trades add column if not exists broke_lock text;
+-- False for imported trades you have not reviewed yet. They are left out of the rule-following stats.
+alter table public.trades add column if not exists reviewed boolean not null default true;
 alter table public.trades drop constraint if exists trades_broke_lock_check;
 alter table public.trades add constraint trades_broke_lock_check check (broke_lock is null or broke_lock in ('stop','cooldown','after-target'));
 
