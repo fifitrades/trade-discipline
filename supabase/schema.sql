@@ -142,3 +142,35 @@ drop policy if exists "Users can insert their own compounding days" on public.co
 create policy "Users can insert their own compounding days" on public.compounding_days for insert with check (auth.uid() = user_id);
 drop policy if exists "Users can update their own compounding days" on public.compounding_days;
 create policy "Users can update their own compounding days" on public.compounding_days for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- ---------------------------------------------------------------------------
+-- Tilt guard (added Dec 2026)
+-- ---------------------------------------------------------------------------
+-- Set when a trade for today was logged while the app said STOP ('stop'), during the cooldown after a loss
+-- ('cooldown'), or after the daily target was reached ('after-target'). Null for normal trades.
+alter table public.trades add column if not exists broke_lock text;
+alter table public.trades drop constraint if exists trades_broke_lock_check;
+alter table public.trades add constraint trades_broke_lock_check check (broke_lock is null or broke_lock in ('stop','cooldown','after-target'));
+
+-- Notebook: as many entries per day as you like, each with a mood (1 awful .. 5 great), tags and free text.
+-- Entries on red days are shown back to you on the STOP screen.
+create table if not exists public.journal_entries (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  entry_date date not null default current_date,
+  entry_time time,
+  mood smallint not null default 3 check (mood between 1 and 5),
+  tags text[] not null default '{}',
+  body text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists journal_entries_user_date_idx on public.journal_entries(user_id, entry_date desc);
+alter table public.journal_entries enable row level security;
+drop policy if exists "Users can view their own journal entries" on public.journal_entries;
+create policy "Users can view their own journal entries" on public.journal_entries for select using (auth.uid() = user_id);
+drop policy if exists "Users can insert their own journal entries" on public.journal_entries;
+create policy "Users can insert their own journal entries" on public.journal_entries for insert with check (auth.uid() = user_id);
+drop policy if exists "Users can update their own journal entries" on public.journal_entries;
+create policy "Users can update their own journal entries" on public.journal_entries for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "Users can delete their own journal entries" on public.journal_entries;
+create policy "Users can delete their own journal entries" on public.journal_entries for delete using (auth.uid() = user_id);
