@@ -78,3 +78,14 @@
 @media(max-width:700px){.summary-strip{order:3;flex:1 0 100%;margin-left:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.summary-chip{min-width:0;padding:7px 9px}}
 
 .import-button{display:inline-block;cursor:pointer}.import-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.import-stats div{border:1px solid var(--border);border-radius:10px;padding:12px}.import-stats strong{display:block;font:700 20px Manrope,sans-serif}.import-stats span{font-size:11px;color:var(--muted)}.import-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}@media(max-width:600px){.import-stats{grid-template-columns:1fr 1fr}.go-banner{padding:12px 14px}}
+
+/* Solid status banner so page text doesn't show through */
+.go-banner.go-go,.go-banner.go-wait,.go-banner.go-done,.go-banner.go-stop{background-color:#171715}
+/* Dark style for the boxes that were showing white */
+.settings-form select,.cash-form input,.cash-form select,.compounding-risk-row input{width:100%;min-width:0;border:1px solid #3a3833;background:#0f0f10;color:var(--text);border-radius:7px;padding:11px 10px;color-scheme:dark}
+.trade-form input,.trade-form select{color-scheme:dark}
+/* Save and error messages */
+.status-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;margin-bottom:15px;border-radius:8px;border:1px solid #4b4028;background:#211e17;color:#d2c8b4}
+.status-banner button{background:none;border:0;color:var(--gold);font-size:18px}
+/* Trade form and day list open as a pop-up */
+.form-panel{position:fixed;z-index:50;top:50%;left:50%;transform:translate(-50%,-50%);width:min(92vw,760px);max-height:90vh;overflow-y:auto;margin:0;box-shadow:0 0 0 100vmax #000b}
