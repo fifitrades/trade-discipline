@@ -189,3 +189,29 @@
   .side-nav .nav-item.active{border-color:#4c4128}
   .view-title{font-size:19px}
 }
+/* ---- Dashboard charts ---- */
+.charts-panel{margin-top:15px}
+.chart-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.chart-filters button{background:#1a1918;border:1px solid var(--border);border-radius:999px;color:#bdb6ab;padding:6px 12px;font-size:12px}
+.chart-filters button.selected{border-color:var(--gold);color:var(--gold);background:#2a2418}
+.charts-wrap{display:grid;gap:22px}
+.chart-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.chart-head h3{font:700 14px Manrope,sans-serif;margin:0}.chart-head p{margin:0}
+.chart-box{position:relative}
+.chart-box svg{display:block;max-width:100%;outline:none;touch-action:pan-y}
+.chart-box svg:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:6px}
+.chart-grid{stroke:#262421;stroke-width:1}
+.chart-zero{stroke:#4a463f;stroke-width:1}
+.chart-tick{fill:#8d897f;font-size:10px;font-family:var(--font)}
+.chart-line{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart-dot{fill:var(--gold);stroke:var(--panel);stroke-width:2}
+.chart-crosshair{stroke:#6b665c;stroke-width:1;stroke-dasharray:3 3}
+.chart-bar.bar-up{fill:var(--green)}.chart-bar.bar-down{fill:var(--red)}
+.chart-bar.hovered{filter:brightness(1.25);stroke:var(--text);stroke-width:1}
+.chart-tip{position:absolute;top:2px;transform:translateX(-50%);background:#0e0e0f;border:1px solid #3a372f;border-radius:8px;padding:7px 10px;pointer-events:none;white-space:nowrap;display:grid;gap:2px;box-shadow:0 6px 20px #0008}
+.chart-tip strong{font:800 14px Manrope,sans-serif;color:var(--text)}.chart-tip span{font-size:10px;color:var(--muted)}
+.chart-table summary{cursor:pointer;color:var(--gold);font-size:12px}
+.chart-table .table-wrap{max-height:280px;overflow:auto;margin-top:8px}
+/* ---- Review + cash actions ---- */
+.execution-review{background:#3a3016;color:#ffd88a;border:1px solid #6b5520}
+.cash-actions{white-space:nowrap}.cash-actions .text-button{margin-right:10px}
