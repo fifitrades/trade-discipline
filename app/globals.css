@@ -215,3 +215,17 @@
 /* ---- Review + cash actions ---- */
 .execution-review{background:#3a3016;color:#ffd88a;border:1px solid #6b5520}
 .cash-actions{white-space:nowrap}.cash-actions .text-button{margin-right:10px}
+/* ---- Green-day and target screens ---- */
+.tilt-target{background:radial-gradient(ellipse at top,#0f4a2c 0%,#071c11 55%,#030b07 100%)}
+.tilt-green{background:radial-gradient(ellipse at top,#1d4a2e 0%,#0b1c12 55%,#040a06 100%)}
+.tilt-target .tilt-huge,.tilt-green .tilt-huge{color:#5fe39a;text-shadow:0 0 60px #2bd47a55}
+.tilt-target .tilt-huge{font-size:clamp(56px,13vw,160px)}
+.tilt-target .tilt-kicker,.tilt-green .tilt-kicker{color:#a9f0c6}
+.tilt-target .tilt-huge{animation:tilt-pulse-green 2.4s ease-in-out infinite}
+@keyframes tilt-pulse-green{50%{text-shadow:0 0 110px #2bd47aaa}}
+@media (prefers-reduced-motion:reduce){.tilt-target .tilt-huge{animation:none}}
+.tilt-day-pnl.giveback{display:grid;font-size:clamp(17px,2.2vw,22px);line-height:1.15}
+.tilt-arrow{color:#c9c1b6;font-size:14px}
+.tilt-close .tilt-secondary{margin-left:10px}
+@media (max-width:640px){.tilt-close .tilt-secondary{margin:10px 0 0}}
+.go-banner .go-reopen + .go-reopen{margin-left:8px}
