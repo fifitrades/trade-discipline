@@ -176,3 +176,63 @@ drop policy if exists "Users can update their own journal entries" on public.jou
 create policy "Users can update their own journal entries" on public.journal_entries for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 drop policy if exists "Users can delete their own journal entries" on public.journal_entries;
 create policy "Users can delete their own journal entries" on public.journal_entries for delete using (auth.uid() = user_id);
+
+-- ---------------------------------------------------------------------------
+-- Daily journal, weekly review, fresh start (Dec 2026)
+-- ---------------------------------------------------------------------------
+-- Fresh start: the app counts trades and deposits from this date. Null = count everything.
+alter table public.profiles add column if not exists fresh_start_date date;
+
+-- One pre-session check-in + post-session review per day. The unique (user_id, journal_date) rule means
+-- a day can never have two journals: saving again updates the same row.
+create table if not exists public.session_journals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  journal_date date not null,
+  market text not null default '',
+  feelings text not null default '',
+  body_flags text[] not null default '{}',
+  clarity smallint check (clarity between 0 and 10),
+  energy smallint check (energy between 0 and 10),
+  emotional_state text not null default '',
+  on_mind text not null default '',
+  q_calm boolean, q_valid_setup boolean, q_accept_loss boolean, q_patient boolean,
+  scenario_answer text not null default '',
+  decision text check (decision in ('no_trade','observe','ready')),
+  decision_why text not null default '',
+  overrode_advice boolean not null default false,
+  plan_setup text not null default '', plan_entry text not null default '', plan_stop text not null default '',
+  plan_target text not null default '', plan_risk text not null default '',
+  plan_max_loss numeric(14,2) check (plan_max_loss is null or plan_max_loss > 0),
+  plan_max_trades integer check (plan_max_trades is null or plan_max_trades >= 1),
+  size_ok boolean,
+  post_result numeric(14,2),
+  post_followed_plan boolean,
+  post_did_well text not null default '', post_change text not null default '', post_lesson text not null default '',
+  post_completed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, journal_date)
+);
+
+-- One weekly review per week (week_start = the Monday).
+create table if not exists public.weekly_reviews (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  week_start date not null,
+  common_state text not null default '', physical_signs text not null default '',
+  overtrade_tempt text not null default '', stayed_patient text not null default '',
+  proud_decision text not null default '', struggled_rule text not null default '',
+  practise_behaviour text not null default '', reminder text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, week_start)
+);
+
+alter table public.session_journals enable row level security;
+alter table public.weekly_reviews enable row level security;
+
+drop policy if exists "Own session journals" on public.session_journals;
+create policy "Own session journals" on public.session_journals for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "Own weekly reviews" on public.weekly_reviews;
+create policy "Own weekly reviews" on public.weekly_reviews for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
