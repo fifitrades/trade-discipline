@@ -311,3 +311,4 @@
 .fresh-on{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.fresh-on p{margin:0}
 .fresh-panel{margin-bottom:15px}
 @media(max-width:700px){.jr-decisions,.jr-grid4,.jr-grid3,.jr-weekstats,.fresh-form{grid-template-columns:1fr 1fr}.jr-decisions{grid-template-columns:1fr}.jr-q{flex-direction:column;align-items:flex-start}.jr-scale button{padding:7px 0;font-size:11px}.jr-line{grid-template-columns:1fr;gap:2px}}
+.inline-status{margin-top:10px}.fresh-opening{margin-top:14px;grid-template-columns:minmax(0,380px) auto}
