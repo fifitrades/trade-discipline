@@ -312,3 +312,27 @@
 .fresh-panel{margin-bottom:15px}
 @media(max-width:700px){.jr-decisions,.jr-grid4,.jr-grid3,.jr-weekstats,.fresh-form{grid-template-columns:1fr 1fr}.jr-decisions{grid-template-columns:1fr}.jr-q{flex-direction:column;align-items:flex-start}.jr-scale button{padding:7px 0;font-size:11px}.jr-line{grid-template-columns:1fr;gap:2px}}
 .inline-status{margin-top:10px}.fresh-opening{margin-top:14px;grid-template-columns:minmax(0,380px) auto}
+/* ---- Tilt Risk Score ---- */
+.jr-subhead{margin:8px 0 0;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.jr-auto>span{font-weight:700;font-size:14px}
+.jr-scorecard{border-radius:14px;padding:18px 20px;display:grid;gap:12px;border:1px solid var(--border);background:#151515}
+.jr-scorecard.jr-ready{border-color:#2c5e40;background:linear-gradient(135deg,#10261a,#151515 70%)}
+.jr-scorecard.jr-observe{border-color:#6b5520;background:linear-gradient(135deg,#2a2210,#151515 70%)}
+.jr-scorecard.jr-no_trade{border-color:#6c2927;background:linear-gradient(135deg,#2e1212,#151515 70%)}
+.jr-score-main{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.jr-score-label{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#c9c1b6;width:100%}
+.jr-score-num{font:900 64px/1 Manrope,sans-serif;letter-spacing:-.04em}
+.jr-score-num small{font-size:20px;color:var(--muted);font-weight:700;letter-spacing:0}
+.jr-ready .jr-score-num{color:#6fdc9c}.jr-observe .jr-score-num{color:#ffc24a}.jr-no_trade .jr-score-num{color:#ff6b63}
+.jr-score-band{font:800 16px Manrope,sans-serif}
+.jr-score-bar{position:relative;height:12px;border-radius:999px;background:linear-gradient(90deg,#1f3b2a 0 40%,#3d3216 40% 70%,#3d1a19 70% 100%);margin-top:16px}
+.jr-score-fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,#4fae78,#e0b040 57%,#e0605a);transition:width .25s ease}
+.jr-ready .jr-score-fill{background:#4fae78}.jr-observe .jr-score-fill{background:#e0b040}.jr-no_trade .jr-score-fill{background:#e0605a}
+.jr-score-mark{position:absolute;top:-6px;bottom:-6px;width:2px;background:#e9e2d6;transform:translateX(-1px)}
+.jr-score-mark em{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;color:#c9c1b6}
+.jr-score-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);gap:8px;flex-wrap:wrap}
+.jr-score-items{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 16px;font-size:13px}
+.jr-score-items b{display:inline-block;min-width:38px;color:#fff}
+.jr-score-pill{display:inline-block;font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;margin-right:6px;white-space:nowrap}
+.jr-score-pill.jr-ready{background:#173a27;color:#c7f0d6}.jr-score-pill.jr-observe{background:#4a3a14;color:#ffe2a8}.jr-score-pill.jr-no_trade{background:#4a1f1d;color:#ffd2cd}
+@media(max-width:700px){.jr-score-num{font-size:48px}}
