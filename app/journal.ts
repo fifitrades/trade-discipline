@@ -30,6 +30,9 @@ export type SessionJournal = {
   plan_max_loss: number | null; plan_max_trades: number | null; size_ok: boolean | null;
   post_result: number | null; post_followed_plan: boolean | null; post_did_well: string; post_change: string; post_lesson: string;
   post_completed_at: string | null; created_at?: string; updated_at?: string;
+  // Tilt Risk Score checklist (added Dec 2026)
+  sleep_poor: boolean | null; money_pressure: boolean | null; upset_today: boolean | null;
+  last_session_red: boolean | null; risk_score: number | null;
 };
 
 export const emptyJournal = (day: string): SessionJournal => ({
@@ -38,6 +41,7 @@ export const emptyJournal = (day: string): SessionJournal => ({
   overrode_advice: false, plan_setup: '', plan_entry: '', plan_stop: '', plan_target: '', plan_risk: '', plan_max_loss: null,
   plan_max_trades: null, size_ok: null, post_result: null, post_followed_plan: null, post_did_well: '', post_change: '',
   post_lesson: '', post_completed_at: null,
+  sleep_poor: null, money_pressure: null, upset_today: null, last_session_red: null, risk_score: null,
 });
 
 export type WeeklyReview = {
@@ -51,24 +55,56 @@ export const emptyWeekly = (weekStartDay: string): WeeklyReview => ({
   proud_decision: '', struggled_rule: '', practise_behaviour: '', reminder: '',
 });
 
+// ---- Tilt Risk Score -------------------------------------------------------------
+// 0-100, higher = riskier. 0-39 READY, 40-69 OBSERVE ONLY, 70+ NO TRADE.
+// Your personal rule from the paper journal also stands: any body warning means NO TRADE whatever the score.
+export const RISK_OBSERVE = 40;
+export const RISK_NO_TRADE = 70;
+
+/** States that make impulsive trading more likely. Calm, Focused, Confident and Patient score 0. */
+export const RISKY_STATES = ['Anxious', 'Frustrated', 'Angry', 'Overwhelmed', 'Unusually excited', 'Bored', 'Low / sad', 'Impatient'];
+
+/** The three extra checklist items. "Yes" adds risk. */
+export const RISK_CHECKS = [
+  { key: 'sleep_poor', text: 'I slept badly or less than 6 hours', points: 6 },
+  { key: 'money_pressure', text: 'I feel money pressure (bills, rent, I need a win today)', points: 6 },
+  { key: 'upset_today', text: 'Something upsetting happened today (argument, bad news, stress)', points: 5 },
+] as const;
+export type RiskCheckKey = typeof RISK_CHECKS[number]['key'];
+
+export type RiskItem = { label: string; points: number; max: number };
+export type RiskResult = { score: number; items: RiskItem[]; complete: boolean; band: Decision };
+
+export const riskBand = (score: number): Decision => score >= RISK_NO_TRADE ? 'no_trade' : score >= RISK_OBSERVE ? 'observe' : 'ready';
+
 /**
- * What the check-in answers point to. The journal's personal rule: any headache, pain, fatigue or illness means do not trade.
- * Very low clarity or energy also means no trade; any "No" to the four questions, or middling clarity/energy, means observe only.
+ * Scores the check-in. `lastSessionRed` is filled in by the app from your trades (your last trading day before this one).
+ * Unanswered items count 0, and `complete` is false until everything is answered.
  */
-export function recommendDecision(j: SessionJournal): { decision: Decision; reasons: string[] } | null {
-  const answered = PRE_QUESTIONS.every(q => j[q.key] !== null) && j.clarity !== null && j.energy !== null;
-  if (!answered) return null;
-  const no: string[] = [];
-  if (j.body_flags.length) no.push(`You ticked: ${j.body_flags.join(', ')}. Your rule: rest, do not trade.`);
-  if ((j.clarity ?? 10) <= 3) no.push(`Mind clarity is ${j.clarity}/10.`);
-  if ((j.energy ?? 10) <= 3) no.push(`Energy is ${j.energy}/10.`);
-  if (no.length) return { decision: 'no_trade', reasons: no };
-  const observe: string[] = [];
-  PRE_QUESTIONS.forEach(q => { if (j[q.key] === false) observe.push(`You answered No to "${q.text}"`); });
-  if ((j.clarity ?? 10) <= 5) observe.push(`Mind clarity is only ${j.clarity}/10.`);
-  if ((j.energy ?? 10) <= 5) observe.push(`Energy is only ${j.energy}/10.`);
-  if (observe.length) return { decision: 'observe', reasons: observe };
-  return { decision: 'ready', reasons: ['Clear, steady answers. Ready does not mean you must trade: no setup is a setup.'] };
+export function riskScore(j: SessionJournal, lastSessionRed: boolean): RiskResult {
+  const items: RiskItem[] = [];
+  const add = (label: string, points: number, max: number) => items.push({ label, points: Math.round(points * 10) / 10, max });
+  add(j.clarity == null ? 'Mind clarity (not answered)' : `Mind clarity ${j.clarity}/10`, j.clarity == null ? 0 : (10 - j.clarity) * 1.2, 12);
+  add(j.energy == null ? 'Energy (not answered)' : `Energy ${j.energy}/10`, j.energy == null ? 0 : (10 - j.energy), 10);
+  add(j.body_flags.length ? `Body: ${j.body_flags.join(', ')}` : 'Body warnings: none', Math.min(15, j.body_flags.length * 8), 15);
+  add(j.emotional_state ? `Feeling ${j.emotional_state.toLowerCase()}` : 'Emotional state (not picked)', RISKY_STATES.includes(j.emotional_state) ? 10 : 0, 10);
+  PRE_QUESTIONS.forEach(q => add(j[q.key] === false ? `No: ${q.text}` : q.text, j[q.key] === false ? 7 : 0, 7));
+  RISK_CHECKS.forEach(c => add(c.text, j[c.key] ? c.points : 0, c.points));
+  add('Your last session was red', lastSessionRed ? 8 : 0, 8);
+  const score = Math.min(100, Math.round(items.reduce((s, i) => s + i.points, 0)));
+  const complete = j.clarity != null && j.energy != null && PRE_QUESTIONS.every(q => j[q.key] !== null) && RISK_CHECKS.every(c => j[c.key] !== null);
+  return { score, items, complete, band: riskBand(score) };
+}
+
+/** What the score (and your body rule) points to, once the checklist is complete. */
+export function recommendDecision(j: SessionJournal, lastSessionRed = false): { decision: Decision; reasons: string[]; score: number } | null {
+  const r = riskScore(j, lastSessionRed);
+  if (!r.complete) return null;
+  const top = r.items.filter(i => i.points > 0).sort((a, b) => b.points - a.points).slice(0, 4).map(i => `+${i.points} ${i.label}`);
+  if (j.body_flags.length) return { decision: 'no_trade', score: r.score, reasons: [`You ticked: ${j.body_flags.join(', ')}. Your rule: rest, do not trade (whatever the score).`, ...top] };
+  if (r.band === 'no_trade') return { decision: 'no_trade', score: r.score, reasons: [`Tilt Risk Score ${r.score}/100 is ${RISK_NO_TRADE} or more: you are not in a state to trade.`, ...top] };
+  if (r.band === 'observe') return { decision: 'observe', score: r.score, reasons: [`Tilt Risk Score ${r.score}/100 is between ${RISK_OBSERVE} and ${RISK_NO_TRADE - 1}: watch, do not trade.`, ...top] };
+  return { decision: 'ready', score: r.score, reasons: [`Tilt Risk Score ${r.score}/100. Ready does not mean you must trade: no setup is a setup.`, ...top] };
 }
 
 const rank: Record<Decision, number> = { no_trade: 0, observe: 1, ready: 2 };
@@ -117,6 +153,9 @@ export function readinessReport(journals: SessionJournal[], trades: JTrade[], to
     ['Said OBSERVE ONLY, traded anyway', j => j?.decision === 'observe'],
     ['Said NO TRADE, traded anyway', j => j?.decision === 'no_trade'],
     ['Skipped the pre-session check', j => !j?.decision],
+    [`Score 0–${RISK_OBSERVE - 1} (ready)`, j => j?.risk_score != null && j.risk_score < RISK_OBSERVE],
+    [`Score ${RISK_OBSERVE}–${RISK_NO_TRADE - 1}, traded anyway`, j => j?.risk_score != null && j.risk_score >= RISK_OBSERVE && j.risk_score < RISK_NO_TRADE],
+    [`Score ${RISK_NO_TRADE}+, traded anyway`, j => j?.risk_score != null && j.risk_score >= RISK_NO_TRADE],
     ['Clarity 0–4', j => j?.clarity != null && j.clarity <= 4],
     ['Clarity 5–7', j => j?.clarity != null && j.clarity >= 5 && j.clarity <= 7],
     ['Clarity 8–10', j => j?.clarity != null && j.clarity >= 8],
