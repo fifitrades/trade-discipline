@@ -236,3 +236,10 @@ drop policy if exists "Own session journals" on public.session_journals;
 create policy "Own session journals" on public.session_journals for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 drop policy if exists "Own weekly reviews" on public.weekly_reviews;
 create policy "Own weekly reviews" on public.weekly_reviews for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Tilt Risk Score (Dec 2026)
+alter table public.session_journals add column if not exists sleep_poor boolean;
+alter table public.session_journals add column if not exists money_pressure boolean;
+alter table public.session_journals add column if not exists upset_today boolean;
+alter table public.session_journals add column if not exists last_session_red boolean;
+alter table public.session_journals add column if not exists risk_score smallint check (risk_score between 0 and 100);
