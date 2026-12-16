@@ -7,7 +7,7 @@ import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { moodInfo } from './notebook';
 import {
   addDays, BODY_FLAGS, Decision, decisionLabel, DECISIONS, emptyJournal, emptyWeekly, EMOTIONAL_STATES, isOverride,
-  PRE_QUESTIONS, recommendDecision, ReportRow, SessionJournal, WeekStats, WeeklyReview,
+  PRE_QUESTIONS, recommendDecision, ReportRow, RISK_CHECKS, RISK_NO_TRADE, RISK_OBSERVE, riskBand, RiskResult, riskScore, SessionJournal, WeekStats, WeeklyReview,
 } from './journal';
 
 const money = (n: number) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(n);
@@ -19,15 +19,44 @@ function Step({ n, title, sub, children }: { n: string; title: string; sub?: str
   return <section className="jr-step"><div className="jr-step-head"><span className="jr-num">{n}</span><div><h3>{title}</h3>{sub && <p className="muted tiny">{sub}</p>}</div></div>{children}</section>;
 }
 
-function YesNo({ value, onChange, labels = ['Yes', 'No'] }: { value: boolean | null; onChange: (v: boolean) => void; labels?: [string, string] }) {
+// `invert`: for checklist items where "Yes" is the risky answer (shown red) and "No" the healthy one (green).
+function YesNo({ value, onChange, labels = ['Yes', 'No'], invert = false }: { value: boolean | null; onChange: (v: boolean) => void; labels?: [string, string]; invert?: boolean }) {
   return <div className="jr-yesno" role="radiogroup">
-    <button type="button" role="radio" aria-checked={value === true} className={value === true ? 'selected yes' : ''} onClick={() => onChange(true)}>{labels[0]}</button>
-    <button type="button" role="radio" aria-checked={value === false} className={value === false ? 'selected no' : ''} onClick={() => onChange(false)}>{labels[1]}</button>
+    <button type="button" role="radio" aria-checked={value === true} className={value === true ? `selected ${invert ? 'no' : 'yes'}` : ''} onClick={() => onChange(true)}>{labels[0]}</button>
+    <button type="button" role="radio" aria-checked={value === false} className={value === false ? `selected ${invert ? 'yes' : 'no'}` : ''} onClick={() => onChange(false)}>{labels[1]}</button>
   </div>;
 }
 
 function Scale({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number) => void }) {
   return <div className="jr-scale"><span>{label}</span><div role="radiogroup" aria-label={label}>{Array.from({ length: 11 }, (_, i) => <button type="button" key={i} role="radio" aria-checked={value === i} className={`${value === i ? 'selected' : ''} ${i <= 3 ? 'lo' : i <= 5 ? 'mid' : 'hi'}`} onClick={() => onChange(i)}>{i}</button>)}</div></div>;
+}
+
+const bandLabel = { ready: 'Ready', observe: 'Caution: observe only', no_trade: 'Not fit to trade' } as const;
+
+/** Small coloured score, e.g. in tables and the archive. */
+export function ScorePill({ score }: { score: number | null | undefined }) {
+  if (score == null) return null;
+  return <span className={`jr-score-pill jr-${riskBand(score)}`} title="Tilt Risk Score">{score}/100</span>;
+}
+
+/** The big live score with a 0-100 bar and what is adding points. */
+function ScoreCard({ risk, bodyRule }: { risk: RiskResult; bodyRule: boolean }) {
+  const band = bodyRule ? 'no_trade' : risk.band;
+  const adding = risk.items.filter(i => i.points > 0).sort((a, b) => b.points - a.points);
+  return <div className={`jr-scorecard jr-${band}`} aria-live="polite">
+    <div className="jr-score-main">
+      <span className="jr-score-label">Tilt Risk Score</span>
+      <strong className="jr-score-num">{risk.score}<small>/100</small></strong>
+      <span className="jr-score-band">{risk.complete ? (bodyRule ? 'Not fit to trade (body warning)' : bandLabel[band]) : 'Answer every item to finish your score'}</span>
+    </div>
+    <div className="jr-score-bar" role="img" aria-label={`Score ${risk.score} out of 100. ${RISK_OBSERVE} and up: observe only. ${RISK_NO_TRADE} and up: no trade.`}>
+      <div className="jr-score-fill" style={{ width: `${risk.score}%` }} />
+      <span className="jr-score-mark" style={{ left: `${RISK_OBSERVE}%` }}><em>{RISK_OBSERVE}</em></span>
+      <span className="jr-score-mark" style={{ left: `${RISK_NO_TRADE}%` }}><em>{RISK_NO_TRADE}</em></span>
+    </div>
+    <div className="jr-score-scale"><span>0–{RISK_OBSERVE - 1} ready</span><span>{RISK_OBSERVE}–{RISK_NO_TRADE - 1} observe only</span><span>{RISK_NO_TRADE}+ no trade</span></div>
+    {adding.length > 0 ? <ul className="jr-score-items">{adding.map(i => <li key={i.label}><b>+{i.points}</b> {i.label}</li>)}</ul> : <p className="muted tiny">Nothing is adding risk so far.</p>}
+  </div>;
 }
 
 export function DecisionPill({ d }: { d: Decision | null | undefined }) {
@@ -52,6 +81,7 @@ export function SessionJournalView(props: {
   onSave: (j: SessionJournal, part: 'pre' | 'post') => Promise<boolean>;
   history: SessionJournal[]; pnlFor: (day: string) => number | null;
   tab: JournalTab; onTabChange: (t: JournalTab) => void; duringContent: ReactNode; duringCount: number;
+  lastSession: { day: string; pnl: number } | null; // your last trading day before this one, for the score
 }) {
   const { date, today, saved, facts, saving } = props;
   const [j, setJ] = useState<SessionJournal>(saved ?? emptyJournal(date));
@@ -62,18 +92,21 @@ export function SessionJournalView(props: {
   useEffect(() => { setJ(saved ?? emptyJournal(date)); setAck(!!saved?.overrode_advice); setMsg(''); }, [date, saved]);
 
   const set = <K extends keyof SessionJournal>(k: K, v: SessionJournal[K]) => setJ(x => ({ ...x, [k]: v }));
-  const advice = recommendDecision(j);
+  const lastRed = !!props.lastSession && props.lastSession.pnl < 0;
+  const risk = riskScore(j, lastRed);
+  const advice = recommendDecision(j, lastRed);
   const override = isOverride(j.decision, advice?.decision);
 
   async function savePre(e: FormEvent) {
     e.preventDefault(); setMsg('');
+    if (!risk.complete) { setMsg('Answer every item in steps 01 and 02 (clarity, energy, the questions and the checklist) to get your Tilt Risk Score.'); return; }
     if (!j.decision) { setMsg('Choose your decision for today (step 03).'); return; }
     if (override && !ack) { setMsg('Your answers point to a more careful decision. Tick the box under your decision to confirm, or choose again.'); return; }
     let maxLoss = j.plan_max_loss, maxTrades = j.plan_max_trades;
     // Today's plan can only make your normal limits stricter.
     if (maxLoss != null && maxLoss > props.baseMaxLoss) maxLoss = props.baseMaxLoss;
     if (maxTrades != null && maxTrades > props.baseMaxTrades) maxTrades = props.baseMaxTrades;
-    const ok = await props.onSave({ ...j, plan_max_loss: maxLoss, plan_max_trades: maxTrades, overrode_advice: override }, 'pre');
+    const ok = await props.onSave({ ...j, plan_max_loss: maxLoss, plan_max_trades: maxTrades, overrode_advice: override, risk_score: risk.score, last_session_red: lastRed }, 'pre');
     if (ok) setMsg(j.decision === 'ready' ? 'Saved. Your plan limits apply to today.' : `Saved. Today is ${decisionLabel(j.decision)}: the app is locked for trading today.`);
   }
   async function savePost(e: FormEvent) {
@@ -106,11 +139,15 @@ export function SessionJournalView(props: {
 
       <Step n="02" title="Questions before I trade">
         {PRE_QUESTIONS.map(q => <div key={q.key} className="jr-q"><div><strong>{q.text}</strong><span className="muted tiny">{q.hint}</span></div><YesNo value={j[q.key]} onChange={v => set(q.key, v)} /></div>)}
+        <p className="jr-subhead">Is any of this true today?</p>
+        {RISK_CHECKS.map(c => <div key={c.key} className="jr-q"><div><strong>{c.text}</strong></div><YesNo invert value={j[c.key]} onChange={v => set(c.key, v)} /></div>)}
+        <div className="jr-q jr-auto"><div><strong>My last session</strong><span className="muted tiny">Filled in from your trades</span></div><span className={props.lastSession ? (lastRed ? 'negative-text' : 'positive-text') : 'muted'}>{props.lastSession ? `${shortDate(props.lastSession.day)}: ${money(props.lastSession.pnl)}${lastRed ? ' (+8)' : ''}` : 'No earlier trading day'}</span></div>
         <div className="jr-scenario"><strong>Today&apos;s scenario check</strong><p>If I woke with a bad headache, slept poorly, or carried yesterday&apos;s loss into today, would I still choose to trade?</p><label className="jr-field">What does my honest answer tell me?<textarea rows={2} value={j.scenario_answer} onChange={e => set('scenario_answer', e.target.value)} /></label></div>
       </Step>
 
+      <ScoreCard risk={risk} bodyRule={j.body_flags.length > 0} />
       <Step n="03" title="My decision for today" sub="Choose one. A readiness check is not a signal to trade.">
-        {advice && <div className={`jr-advice jr-${advice.decision}`}><strong>Your answers point to: {decisionLabel(advice.decision)}</strong><ul>{advice.reasons.map(r => <li key={r}>{r}</li>)}</ul></div>}
+        {advice && <div className={`jr-advice jr-${advice.decision}`}><strong>Score {advice.score}/100 points to: {decisionLabel(advice.decision)}</strong><p>{advice.reasons[0]}</p></div>}
         <div className="jr-decisions">{DECISIONS.map(d => <button type="button" key={d.value} aria-pressed={j.decision === d.value} className={`jr-decision jr-${d.value} ${j.decision === d.value ? 'selected' : ''}`} onClick={() => { set('decision', d.value); setAck(false); }}><strong>{d.label}</strong><span>{d.hint}</span></button>)}</div>
         {override && <label className="jr-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> My answers point to {decisionLabel(advice?.decision)}. I understand, and I still choose {decisionLabel(j.decision)}. <em>(This is recorded, so you can see later how these days go.)</em></label>}
         {j.decision && j.decision !== 'ready' && <p className="notice">Choosing {decisionLabel(j.decision)} locks today in the app: the banner shows STOP and any trade you log is marked. A disciplined no-trade decision is progress.</p>}
@@ -145,7 +182,7 @@ export function SessionJournalView(props: {
     <p className="jr-footer">No setup is a setup. Protect your capital. Walk away when you are not clear.</p>
 
     <h3 className="report-subtitle">Recent days</h3>
-    {props.history.length === 0 ? <p className="muted tiny">No journal days yet.</p> : <div className="table-wrap"><table className="report-table jr-history"><thead><tr><th>Day</th><th>Decision</th><th>Clarity</th><th>Energy</th><th>P&amp;L</th><th>Followed plan</th><th>Lesson</th></tr></thead><tbody>{props.history.slice(0, 30).map(h => { const p = props.pnlFor(h.journal_date); return <tr key={h.journal_date} className={h.journal_date === date ? 'selected-row' : ''} onClick={() => props.onDateChange(h.journal_date)}><td>{shortDate(h.journal_date)}</td><td><DecisionPill d={h.decision} />{h.overrode_advice && <span className="low-sample">overrode advice</span>}</td><td>{h.clarity ?? '—'}</td><td>{h.energy ?? '—'}</td><td className={p == null ? '' : p >= 0 ? 'positive-text' : 'negative-text'}>{p == null ? 'No trades' : money(p)}</td><td>{h.post_followed_plan == null ? '—' : h.post_followed_plan ? 'Yes' : 'No'}</td><td className="jr-lesson-cell">{h.post_lesson || '—'}</td></tr>; })}</tbody></table></div>}
+    {props.history.length === 0 ? <p className="muted tiny">No journal days yet.</p> : <div className="table-wrap"><table className="report-table jr-history"><thead><tr><th>Day</th><th>Score</th><th>Decision</th><th>Clarity</th><th>Energy</th><th>P&amp;L</th><th>Followed plan</th><th>Lesson</th></tr></thead><tbody>{props.history.slice(0, 30).map(h => { const p = props.pnlFor(h.journal_date); return <tr key={h.journal_date} className={h.journal_date === date ? 'selected-row' : ''} onClick={() => props.onDateChange(h.journal_date)}><td>{shortDate(h.journal_date)}</td><td><ScorePill score={h.risk_score} />{h.risk_score == null && '—'}</td><td><DecisionPill d={h.decision} />{h.overrode_advice && <span className="low-sample">overrode advice</span>}</td><td>{h.clarity ?? '—'}</td><td>{h.energy ?? '—'}</td><td className={p == null ? '' : p >= 0 ? 'positive-text' : 'negative-text'}>{p == null ? 'No trades' : money(p)}</td><td>{h.post_followed_plan == null ? '—' : h.post_followed_plan ? 'Yes' : 'No'}</td><td className="jr-lesson-cell">{h.post_lesson || '—'}</td></tr>; })}</tbody></table></div>}
   </div>;
 }
 
@@ -222,7 +259,7 @@ export function JournalArchive({ days, weekly, seasonStart, onOpen }: { days: Ar
       <h3 className="jr-month-head"><span>{monthName(k)}</span><small>{inMonth.filter(d => d.trades).length} trading days · <b className={pnl >= 0 ? 'positive-text' : 'negative-text'}>{money(pnl)}</b>{seasonStart && k < monthKey(seasonStart) && ' · before your fresh start'}</small></h3>
       {weeklyFor(k).filter(w => w.practise_behaviour).map(w => <div key={w.week_start} className="jr-lesson commit"><span>Week of {shortDate(w.week_start)}: you committed to</span><p>{w.practise_behaviour}</p></div>)}
       {inMonth.map(d => { const j = d.journal; return <article key={d.day} className="jr-day">
-        <header><strong>{longDate(d.day)}</strong>{d.pnl != null && <span className={d.pnl >= 0 ? 'positive-text' : 'negative-text'}>{money(d.pnl)} · {d.trades} {d.trades === 1 ? 'trade' : 'trades'}</span>}{j?.decision && <DecisionPill d={j.decision} />}{j?.clarity != null && <span className="muted tiny">Clarity {j.clarity} · Energy {j.energy ?? '—'}</span>}<button type="button" className="text-button" onClick={() => onOpen(d.day)}>Open day</button></header>
+        <header><strong>{longDate(d.day)}</strong>{d.pnl != null && <span className={d.pnl >= 0 ? 'positive-text' : 'negative-text'}>{money(d.pnl)} · {d.trades} {d.trades === 1 ? 'trade' : 'trades'}</span>}<ScorePill score={j?.risk_score} />{j?.decision && <DecisionPill d={j.decision} />}{j?.clarity != null && <span className="muted tiny">Clarity {j.clarity} · Energy {j.energy ?? '—'}</span>}<button type="button" className="text-button" onClick={() => onOpen(d.day)}>Open day</button></header>
         {j && (j.feelings || j.on_mind || j.emotional_state || j.body_flags.length > 0) && <p className="jr-line"><span>Before</span>{[j.emotional_state, j.body_flags.join(', '), j.feelings, j.on_mind].filter(Boolean).join(' · ')}</p>}
         {j?.decision_why && <p className="jr-line"><span>Why</span>{j.decision_why}</p>}
         {j?.decision === 'ready' && j.plan_setup && <p className="jr-line"><span>Plan</span>{j.plan_setup}</p>}
